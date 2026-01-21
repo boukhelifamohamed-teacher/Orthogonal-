@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة الإحداثيات</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            font-family: 'Cairo', sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+        }
+        
+        .game-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .canvas-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .option-btn {
+            transition: all 0.3s ease;
+            background: linear-gradient(145deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .option-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .option-btn:active {
+            transform: translateY(0);
+        }
+        
+        .correct-animation {
+            animation: correctPulse 0.5s ease;
+        }
+        
+        .wrong-animation {
+            animation: wrongShake 0.5s ease;
+        }
+        
+        @keyframes correctPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        @keyframes wrongShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        
+        .timer-ring {
+            transform: rotate(-90deg);
+        }
+        
+        .timer-circle {
+            transition: stroke-dashoffset 1s linear;
+        }
+        
+        .score-display {
+            background: linear-gradient(145deg, #f093fb 0%, #f5576c 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .glow-effect {
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+        
+        .input-field {
+            direction: ltr;
+            text-align: center;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .confetti {
+            position: fixed;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        .particle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: fall 1s ease-out forwards;
+        }
+        
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+        
+        #gameCanvas {
+            cursor: default;
+        }
+        
+        #gameCanvas.clickable {
+            cursor: crosshair;
+        }
+        
+        .coordinate-display {
+            background: linear-gradient(145deg, #667eea 0%, #764ba2 100%);
+            font-size: 1.5rem;
+            padding: 10px 25px;
+            border-radius: 15px;
+            display: inline-block;
+            direction: ltr;
+        }
+        
+        .click-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #e74c3c;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            animation: clickPulse 0.5s ease;
+        }
+        
+        @keyframes clickPulse {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="max-w-lg mx-auto">
+        <!-- Header -->
+        <div class="text-center mb-6 fade-in">
+            <h1 class="text-3xl md:text-4xl font-black text-white mb-2">🎯 لعبة الإحداثيات</h1>
+            <p class="text-gray-300 text-sm">حدد إحداثيات النقطة على المعلم</p>
+        </div>
+        
+        <!-- Score and Timer -->
+        <div class="flex justify-between items-center mb-4 fade-in">
+            <!-- Score -->
+            <div class="game-container rounded-2xl px-6 py-3">
+                <div class="text-gray-300 text-xs">النقاط</div>
+                <div id="score" class="text-3xl font-black score-display">0</div>
+            </div>
+            
+            <!-- Question Counter -->
+            <div class="game-container rounded-2xl px-6 py-3 text-center">
+                <div class="text-gray-300 text-xs">السؤال</div>
+                <div id="questionNum" class="text-2xl font-bold text-white">1</div>
+            </div>
+            
+            <!-- Timer -->
+            <div class="relative">
+                <svg class="w-16 h-16 timer-ring" viewBox="0 0 100 100">
+                    <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="8"/>
+                    <circle id="timerCircle" class="timer-circle" cx="50" cy="50" r="45" fill="none" 
+                            stroke="url(#gradient)" stroke-width="8" stroke-linecap="round"
+                            stroke-dasharray="283" stroke-dashoffset="0"/>
+                    <defs>
+                        <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" style="stop-color:#667eea"/>
+                            <stop offset="100%" style="stop-color:#764ba2"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <div id="timerText" class="absolute inset-0 flex items-center justify-center text-white font-bold text-lg">60</div>
+            </div>
+        </div>
+        
+        <!-- Question Text for Type 3 -->
+        <div id="type3Question" class="hidden text-center mb-4 fade-in">
+            <p class="text-white text-lg mb-2">حدد موقع النقطة M على المعلم:</p>
+            <div class="coordinate-display text-white font-bold" id="targetCoords">(0 ; 0)</div>
+        </div>
+        
+        <!-- Canvas Container -->
+        <div class="canvas-container p-3 mb-4 fade-in relative" id="canvasWrapper">
+            <canvas id="gameCanvas" width="350" height="350"></canvas>
+        </div>
+        
+        <!-- Answer Section -->
+        <div id="answerSection" class="game-container rounded-2xl p-4 mb-4 fade-in">
+            <!-- Type 1: Text Input -->
+            <div id="type1Answer" class="hidden">
+                <p class="text-white text-center mb-3 font-bold">أكتب إحداثيات النقطة:</p>
+                <div class="flex items-center justify-center gap-2 mb-4" dir="ltr">
+                    <span class="text-white text-2xl">(</span>
+                    <input type="number" id="inputX" class="input-field w-16 h-12 rounded-xl text-xl font-bold border-2 border-purple-400 focus:border-purple-600 focus:outline-none bg-white/10 text-white placeholder-white/50" placeholder="x">
+                    <span class="text-white text-2xl">;</span>
+                    <input type="number" id="inputY" class="input-field w-16 h-12 rounded-xl text-xl font-bold border-2 border-purple-400 focus:border-purple-600 focus:outline-none bg-white/10 text-white placeholder-white/50" placeholder="y">
+                    <span class="text-white text-2xl">)</span>
+                </div>
+                <button id="submitBtn" class="w-full py-3 rounded-xl font-bold text-white option-btn glow-effect">
+                    تأكيد الإجابة ✓
+                </button>
+            </div>
+            
+            <!-- Type 2: Multiple Choice -->
+            <div id="type2Answer" class="hidden">
+                <p class="text-white text-center mb-3 font-bold">اختر إحداثيات النقطة الصحيحة:</p>
+                <div class="grid grid-cols-2 gap-3" id="optionsContainer" dir="ltr"></div>
+            </div>
+            
+            <!-- Type 3: Click on Canvas -->
+            <div id="type3Answer" class="hidden">
+                <p class="text-white text-center mb-3 font-bold">👆 انقر على المكان الصحيح في المعلم أعلاه</p>
+                <p class="text-gray-300 text-center text-sm">حدد موقع النقطة بالنقر على المعلم</p>
+            </div>
+        </div>
+        
+        <!-- Feedback -->
+        <div id="feedback" class="hidden text-center py-4 rounded-2xl mb-4 font-bold text-xl"></div>
+        
+        <!-- Start/Next Button -->
+        <button id="startBtn" class="w-full py-4 rounded-2xl font-bold text-white text-xl option-btn glow-effect fade-in">
+            ابدأ اللعبة 🚀
+        </button>
+        
+        <!-- Footer -->
+        <div class="text-center mt-6 text-gray-400 text-sm fade-in">
+            <p>تم تصميم هذا التطبيق من طرف الأستاذ <span class="text-purple-400 font-bold">بوخليفة محمد</span></p>
+        </div>
+    </div>
+    
+    <script>
+        // Game variables
+        let score = 0;
+        let questionNumber = 0;
+        let currentPoint = { x: 0, y: 0 };
+        let currentType = 1;
+        let timer = null;
+        let timeLeft = 60;
+        let isPlaying = false;
+        let canClick = false;
+        let userClickedPoint = null;
+        
+        // DOM elements
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+        const scoreEl = document.getElementById('score');
+        const questionNumEl = document.getElementById('questionNum');
+        const timerCircle = document.getElementById('timerCircle');
+        const timerText = document.getElementById('timerText');
+        const type1Answer = document.getElementById('type1Answer');
+        const type2Answer = document.getElementById('type2Answer');
+        const type3Answer = document.getElementById('type3Answer');
+        const type3Question = document.getElementById('type3Question');
+        const targetCoords = document.getElementById('targetCoords');
+        const optionsContainer = document.getElementById('optionsContainer');
+        const inputX = document.getElementById('inputX');
+        const inputY = document.getElementById('inputY');
+        const submitBtn = document.getElementById('submitBtn');
+        const startBtn = document.getElementById('startBtn');
+        const feedback = document.getElementById('feedback');
+        const answerSection = document.getElementById('answerSection');
+        
+        // Resize canvas for mobile
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const size = Math.min(container.offsetWidth - 24, 350);
+            canvas.width = size;
+            canvas.height = size;
+            if (isPlaying) drawCoordinateSystem();
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        // Draw coordinate system
+        function drawCoordinateSystem(showPoint = true) {
+            const w = canvas.width;
+            const h = canvas.height;
+            const centerX = w / 2;
+            const centerY = h / 2;
+            const unit = w / 12;
+            
+            // Clear canvas
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            
+            // Grid
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = -5; i <= 5; i++) {
+                // Vertical lines
+                ctx.beginPath();
+                ctx.moveTo(centerX + i * unit, 0);
+                ctx.lineTo(centerX + i * unit, h);
+                ctx.stroke();
+                
+                // Horizontal lines
+                ctx.beginPath();
+                ctx.moveTo(0, centerY + i * unit);
+                ctx.lineTo(w, centerY + i * unit);
+                ctx.stroke();
+            }
+            
+            // Axes
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            
+            // X-axis
+            ctx.beginPath();
+            ctx.moveTo(0, centerY);
+            ctx.lineTo(w, centerY);
+            ctx.stroke();
+            
+            // Y-axis
+            ctx.beginPath();
+            ctx.moveTo(centerX, 0);
+            ctx.lineTo(centerX, h);
+            ctx.stroke();
+            
+            // Arrows
+            ctx.fillStyle = '#333';
+            // X arrow
+            ctx.beginPath();
+            ctx.moveTo(w - 10, centerY - 5);
+            ctx.lineTo(w, centerY);
+            ctx.lineTo(w - 10, centerY + 5);
+            ctx.fill();
+            
+            // Y arrow
+            ctx.beginPath();
+            ctx.moveTo(centerX - 5, 10);
+            ctx.lineTo(centerX, 0);
+            ctx.lineTo(centerX + 5, 10);
+            ctx.fill();
+            
+            // Labels
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 14px Cairo';
+            ctx.textAlign = 'center';
+            ctx.fillText('x', w - 15, centerY + 20);
+            ctx.fillText('y', centerX + 10, 15);
+            ctx.fillText('O', centerX + 5, centerY + 18);
+            
+            // Tick marks and numbers
+            ctx.font = '12px Cairo';
+            ctx.textAlign = 'center';
+            for (let i = -5; i <= 5; i++) {
+                if (i !== 0) {
+                    // X-axis numbers
+                    ctx.fillText(i.toString(), centerX + i * unit, centerY + 18);
+                    // Y-axis numbers
+                    ctx.fillText((-i).toString(), centerX - 15, centerY + i * unit + 4);
+                }
+            }
+            
+            // Draw point for type 1 and 2
+            if (showPoint && currentType !== 3) {
+                const pointX = centerX + currentPoint.x * unit;
+                const pointY = centerY - currentPoint.y * unit;
+                
+                // Point glow
+                const gradient = ctx.createRadialGradient(pointX, pointY, 0, pointX, pointY, 20);
+                gradient.addColorStop(0, 'rgba(102, 126, 234, 0.5)');
+                gradient.addColorStop(1, 'rgba(102, 126, 234, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(pointX, pointY, 20, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Point
+                ctx.fillStyle = '#667eea';
+                ctx.beginPath();
+                ctx.arc(pointX, pointY, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = '#764ba2';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Point label
+                ctx.fillStyle = '#e74c3c';
+                ctx.font = 'bold 16px Cairo';
+                ctx.fillText('M', pointX + 15, pointY - 10);
+            }
+            
+            // Draw user clicked point for type 3
+            if (currentType === 3 && userClickedPoint) {
+                const clickX = centerX + userClickedPoint.x * unit;
+                const clickY = centerY - userClickedPoint.y * unit;
+                
+                // User point
+                ctx.fillStyle = '#e74c3c';
+                ctx.beginPath();
+                ctx.arc(clickX, clickY, 8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = '#c0392b';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Cross mark
+                ctx.strokeStyle = '#e74c3c';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(clickX - 12, clickY - 12);
+                ctx.lineTo(clickX + 12, clickY + 12);
+                ctx.moveTo(clickX + 12, clickY - 12);
+                ctx.lineTo(clickX - 12, clickY + 12);
+                ctx.stroke();
+            }
+        }
+        
+        // Generate random point
+        function generatePoint() {
+            currentPoint.x = Math.floor(Math.random() * 11) - 5;
+            currentPoint.y = Math.floor(Math.random() * 11) - 5;
+            // Avoid origin
+            if (currentPoint.x === 0 && currentPoint.y === 0) {
+                currentPoint.x = Math.random() > 0.5 ? 1 : -1;
+            }
+        }
+        
+        // Generate options for type 2
+        function generateOptions() {
+            let options = [];
+            const correctAnswer = { x: currentPoint.x, y: currentPoint.y };
+            options.push(correctAnswer);
+            
+            // Generate unique wrong options with sign variations
+            const possibleWrong = [
+                { x: -currentPoint.x, y: currentPoint.y },
+                { x: currentPoint.x, y: -currentPoint.y },
+                { x: -currentPoint.x, y: -currentPoint.y },
+                { x: currentPoint.y, y: currentPoint.x },
+                { x: -currentPoint.y, y: currentPoint.x },
+                { x: currentPoint.y, y: -currentPoint.x },
+                { x: -currentPoint.y, y: -currentPoint.x }
+            ];
+            
+            // Filter out duplicates of the correct answer
+            const uniqueWrong = possibleWrong.filter(opt => 
+                !(opt.x === correctAnswer.x && opt.y === correctAnswer.y)
+            );
+            
+            // Remove duplicates from wrong options
+            const seen = new Set();
+            seen.add(`${correctAnswer.x},${correctAnswer.y}`);
+            
+            for (const opt of uniqueWrong) {
+                const key = `${opt.x},${opt.y}`;
+                if (!seen.has(key) && options.length < 4) {
+                    seen.add(key);
+                    options.push(opt);
+                }
+            }
+            
+            // If we still need more options, generate random ones
+            while (options.length < 4) {
+                const randX = Math.floor(Math.random() * 11) - 5;
+                const randY = Math.floor(Math.random() * 11) - 5;
+                const key = `${randX},${randY}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    options.push({ x: randX, y: randY });
+                }
+            }
+            
+            // Shuffle options using Fisher-Yates algorithm
+            for (let i = options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [options[i], options[j]] = [options[j], options[i]];
+            }
+            
+            return options;
+        }
+        
+        // Start timer
+        function startTimer() {
+            timeLeft = 60;
+            updateTimerDisplay();
+            
+            timer = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    canClick = false;
+                    canvas.classList.remove('clickable');
+                    handleWrongAnswer();
+                }
+            }, 1000);
+        }
+        
+        // Update timer display
+        function updateTimerDisplay() {
+            timerText.textContent = timeLeft;
+            const offset = 283 - (timeLeft / 60) * 283;
+            timerCircle.style.strokeDashoffset = offset;
+            
+            if (timeLeft <= 10) {
+                timerCircle.style.stroke = '#e74c3c';
+            } else {
+                timerCircle.style.stroke = 'url(#gradient)';
+            }
+        }
+        
+        // Show question
+        function showQuestion() {
+            questionNumber++;
+            questionNumEl.textContent = questionNumber;
+            
+            generatePoint();
+            userClickedPoint = null;
+            
+            // Randomly select question type (1, 2, or 3)
+            const rand = Math.random();
+            if (rand < 0.33) {
+                currentType = 1;
+            } else if (rand < 0.66) {
+                currentType = 2;
+            } else {
+                currentType = 3;
+            }
+            
+            drawCoordinateSystem();
+            
+            feedback.classList.add('hidden');
+            type3Question.classList.add('hidden');
+            
+            // Hide all answer types first
+            type1Answer.classList.add('hidden');
+            type2Answer.classList.add('hidden');
+            type3Answer.classList.add('hidden');
+            answerSection.classList.remove('hidden');
+            
+            canClick = false;
+            canvas.classList.remove('clickable');
+            
+            if (currentType === 1) {
+                type1Answer.classList.remove('hidden');
+                inputX.value = '';
+                inputY.value = '';
+                inputX.focus();
+            } else if (currentType === 2) {
+                type2Answer.classList.remove('hidden');
+                
+                const options = generateOptions();
+                optionsContainer.innerHTML = '';
+                
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn py-3 px-4 rounded-xl font-bold text-white text-lg';
+                    btn.textContent = `(${opt.x} ; ${opt.y})`;
+                    btn.onclick = () => checkAnswer(opt.x, opt.y);
+                    optionsContainer.appendChild(btn);
+                });
+            } else {
+                // Type 3: Click on canvas
+                type3Answer.classList.remove('hidden');
+                type3Question.classList.remove('hidden');
+                targetCoords.textContent = `(${currentPoint.x} ; ${currentPoint.y})`;
+                canClick = true;
+                canvas.classList.add('clickable');
+            }
+            
+            startTimer();
+            startBtn.classList.add('hidden');
+        }
+        
+        // Handle canvas click for type 3
+        canvas.addEventListener('click', function(e) {
+            if (!canClick || currentType !== 3) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            
+            const clickX = (e.clientX - rect.left) * scaleX;
+            const clickY = (e.clientY - rect.top) * scaleY;
+            
+            const w = canvas.width;
+            const h = canvas.height;
+            const centerX = w / 2;
+            const centerY = h / 2;
+            const unit = w / 12;
+            
+            // Convert click to grid coordinates
+            const gridX = Math.round((clickX - centerX) / unit);
+            const gridY = Math.round((centerY - clickY) / unit);
+            
+            // Clamp to valid range
+            const clampedX = Math.max(-5, Math.min(5, gridX));
+            const clampedY = Math.max(-5, Math.min(5, gridY));
+            
+            userClickedPoint = { x: clampedX, y: clampedY };
+            
+            // Redraw with user point
+            drawCoordinateSystem();
+            
+            // Draw the user's selected point
+            const pointX = centerX + clampedX * unit;
+            const pointY = centerY - clampedY * unit;
+            
+            // User point with animation effect
+            ctx.fillStyle = '#3498db';
+            ctx.beginPath();
+            ctx.arc(pointX, pointY, 10, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#2980b9';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Label
+            ctx.fillStyle = '#2980b9';
+            ctx.font = 'bold 14px Cairo';
+            ctx.textAlign = 'center';
+            ctx.fillText('M', pointX + 15, pointY - 10);
+            
+            // Disable further clicks
+            canClick = false;
+            canvas.classList.remove('clickable');
+            
+            // Check answer after a short delay
+            setTimeout(() => {
+                checkAnswer(clampedX, clampedY);
+            }, 500);
+        });
+        
+        // Check answer
+        function checkAnswer(x, y) {
+            clearInterval(timer);
+            canClick = false;
+            canvas.classList.remove('clickable');
+            
+            const isCorrect = x === currentPoint.x && y === currentPoint.y;
+            
+            if (isCorrect) {
+                handleCorrectAnswer();
+            } else {
+                handleWrongAnswer();
+            }
+        }
+        
+        // Handle correct answer
+        function handleCorrectAnswer() {
+            score += 2;
+            scoreEl.textContent = score;
+            
+            feedback.textContent = '🎉 إجابة صحيحة! +2';
+            feedback.className = 'text-center py-4 rounded-2xl mb-4 font-bold text-xl bg-green-500/20 text-green-400 correct-animation';
+            feedback.classList.remove('hidden');
+            
+            // Show correct point for type 3
+            if (currentType === 3) {
+                showCorrectPoint();
+            }
+            
+            createConfetti();
+            
+            setTimeout(showQuestion, 1500);
+        }
+        
+        // Handle wrong answer
+        function handleWrongAnswer() {
+            score -= 1;
+            scoreEl.textContent = score;
+            
+            feedback.innerHTML = `❌ إجابة خاطئة! -1<br><span class="text-sm">الإجابة الصحيحة: (${currentPoint.x} ; ${currentPoint.y})</span>`;
+            feedback.className = 'text-center py-4 rounded-2xl mb-4 font-bold text-xl bg-red-500/20 text-red-400 wrong-animation';
+            feedback.classList.remove('hidden');
+            
+            // Show correct point for type 3
+            if (currentType === 3) {
+                showCorrectPoint();
+            }
+            
+            setTimeout(showQuestion, 2000);
+        }
+        
+        // Show correct point on canvas for type 3
+        function showCorrectPoint() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const centerX = w / 2;
+            const centerY = h / 2;
+            const unit = w / 12;
+            
+            const pointX = centerX + currentPoint.x * unit;
+            const pointY = centerY - currentPoint.y * unit;
+            
+            // Draw correct point
+            ctx.fillStyle = '#27ae60';
+            ctx.beginPath();
+            ctx.arc(pointX, pointY, 12, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#1e8449';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // Checkmark
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(pointX - 5, pointY);
+            ctx.lineTo(pointX - 1, pointY + 4);
+            ctx.lineTo(pointX + 6, pointY - 4);
+            ctx.stroke();
+        }
+        
+        // Create confetti effect
+        function createConfetti() {
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4ade80'];
+            
+            for (let i = 0; i < 30; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.top = '-20px';
+                
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                particle.style.animationDuration = (Math.random() * 1 + 0.5) + 's';
+                
+                confetti.appendChild(particle);
+                document.body.appendChild(confetti);
+                
+                setTimeout(() => confetti.remove(), 1500);
+            }
+        }
+        
+        // Event listeners
+        startBtn.addEventListener('click', () => {
+            isPlaying = true;
+            score = 0;
+            questionNumber = 0;
+            scoreEl.textContent = '0';
+            showQuestion();
+        });
+        
+        submitBtn.addEventListener('click', () => {
+            const x = parseInt(inputX.value);
+            const y = parseInt(inputY.value);
+            
+            if (isNaN(x) || isNaN(y)) {
+                inputX.classList.add('border-red-500');
+                inputY.classList.add('border-red-500');
+                return;
+            }
+            
+            checkAnswer(x, y);
+        });
+        
+        // Enter key for inputs
+        inputX.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') inputY.focus();
+        });
+        
+        inputY.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') submitBtn.click();
+        });
+        
+        // Initial canvas draw
+        function drawInitialCanvas() {
+            const w = canvas.width;
+            const h = canvas.height;
+            
+            ctx.fillStyle = '#f8f9fa';
+            ctx.fillRect(0, 0, w, h);
+            
+            ctx.fillStyle = '#667eea';
+            ctx.font = 'bold 20px Cairo';
+            ctx.textAlign = 'center';
+            ctx.fillText('اضغط "ابدأ اللعبة" للبدء', w/2, h/2);
+        }
+        
+        drawInitialCanvas();
+    </script>
+</body>
+</html>
